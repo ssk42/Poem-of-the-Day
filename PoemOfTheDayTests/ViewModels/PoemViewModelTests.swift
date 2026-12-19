@@ -14,7 +14,8 @@ final class PoemViewModelTests: XCTestCase {
         mockTelemetryService = MockTelemetryService()
         viewModel = PoemViewModel(
             repository: mockRepository,
-            telemetryService: mockTelemetryService
+            telemetryService: mockTelemetryService,
+            isUITesting: false
         )
     }
     
@@ -30,6 +31,9 @@ final class PoemViewModelTests: XCTestCase {
         let expectedPoem = TestData.samplePoem
         mockRepository.dailyPoem = expectedPoem
         mockRepository.isAIAvailable = true
+        // Hold the explicit startup load open long enough for a redundant
+        // initializer-started load to enter the repository if one exists.
+        mockRepository.delayDuration = 0.05
         
         // When
         await viewModel.loadInitialData()
@@ -38,7 +42,7 @@ final class PoemViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.poemOfTheDay?.title, expectedPoem.title)
         XCTAssertTrue(viewModel.isAIGenerationAvailable)
         XCTAssertFalse(viewModel.isLoading)
-        XCTAssertGreaterThan(mockRepository.getDailyPoemCallCount, 0)
+        XCTAssertEqual(mockRepository.getDailyPoemCallCount, 1, "The view lifecycle should trigger exactly one initial fetch")
     }
     
     func testRefreshPoem() async {

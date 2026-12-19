@@ -15,7 +15,9 @@ final class VibeAnalyzerTests: XCTestCase {
     
     override func setUp() {
         super.setUp()
-        vibeAnalyzer = VibeAnalyzer()
+        // These fixtures assert keyword scores. Apple's optional device
+        // models vary with the simulator and can return different labels.
+        vibeAnalyzer = VibeAnalyzer(useDeviceModels: false)
     }
     
     override func tearDown() {

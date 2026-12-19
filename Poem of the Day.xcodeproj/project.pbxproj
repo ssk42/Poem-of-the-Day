@@ -99,12 +99,12 @@
 		};
 		9109EAF82CE6F483005F1C09 /* Poem of the DayTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Poem of the DayTests";
+			path = PoemOfTheDayTests;
 			sourceTree = "<group>";
 		};
 		9109EB022CE6F483005F1C09 /* Poem of the DayUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Poem of the DayUITests";
+			path = PoemOfTheDayUITests;
 			sourceTree = "<group>";
 		};
 		9109EB1C2CE70172005F1C09 /* Poem of the Day Widget */ = {
