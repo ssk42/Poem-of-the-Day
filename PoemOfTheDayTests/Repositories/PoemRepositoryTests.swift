@@ -41,6 +41,7 @@ final class PoemRepositoryTests: XCTestCase {
             vibeAnalyzer: mockVibeAnalyzer,
             aiService: mockAIService,
             telemetryService: mockTelemetryService,
+            historyService: MockHistoryService(),
             userDefaults: TestData.createTestUserDefaults(),
             widgetReloader: mockWidgetReloader
         )
@@ -76,6 +77,7 @@ final class PoemRepositoryTests: XCTestCase {
             vibeAnalyzer: mockVibeAnalyzer,
             aiService: nil,
             telemetryService: mockTelemetryService,
+            historyService: MockHistoryService(),
             userDefaults: TestData.createTestUserDefaults(),
             widgetReloader: mockWidgetReloader
         )
@@ -101,6 +103,7 @@ final class PoemRepositoryTests: XCTestCase {
             vibeAnalyzer: mockVibeAnalyzer,
             aiService: nil,
             telemetryService: mockTelemetryService,
+            historyService: MockHistoryService(),
             userDefaults: TestData.createTestUserDefaults(),
             widgetReloader: mockWidgetReloader
         )
@@ -236,6 +239,7 @@ final class PoemRepositoryTests: XCTestCase {
             vibeAnalyzer: mockVibeAnalyzer,
             aiService: nil,
             telemetryService: mockTelemetryService,
+            historyService: MockHistoryService(),
             userDefaults: TestData.createTestUserDefaults(),
             widgetReloader: mockWidgetReloader
         )
