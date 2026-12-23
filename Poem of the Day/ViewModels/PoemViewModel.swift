@@ -23,20 +23,18 @@ final class PoemViewModel: ObservableObject {
     
     private let repository: PoemRepositoryProtocol
     private let telemetryService: TelemetryServiceProtocol
+    private let isUITesting: Bool
     
-    init(repository: PoemRepositoryProtocol = PoemRepository(), telemetryService: TelemetryServiceProtocol = TelemetryService()) {
+    init(repository: PoemRepositoryProtocol = PoemRepository(),
+         telemetryService: TelemetryServiceProtocol = TelemetryService(),
+         isUITesting: Bool = AppConfiguration.Testing.isUITesting) {
         self.repository = repository
         self.telemetryService = telemetryService
-        
-        Task {
-            await loadInitialData()
-        }
+        self.isUITesting = isUITesting
     }
     
     func loadInitialData() async {
         ReviewRequestService.shared.recordAppLaunch()
-
-        let isUITesting = AppConfiguration.Testing.isUITesting
 
         if isUITesting {
             isLoading = true

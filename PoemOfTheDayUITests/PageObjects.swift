@@ -598,7 +598,7 @@ class HistoryPage: BasePage {
     }
     
     var doneButton: XCUIElement {
-        app.buttons["Done"]
+        navigationTitle.buttons["Done"]
     }
     
     var emptyStateMessage: XCUIElement {

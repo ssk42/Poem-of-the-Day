@@ -19,14 +19,16 @@ actor VibeAnalyzer: VibeAnalyzerProtocol {
     // AI Analyzer for iOS 26+
     private var aiAnalyzer: Any? // Holds AIVibeAnalyzer on supported devices
     
-    init() {
+    init(useDeviceModels: Bool = true) {
         self.vibeKeywords = VibeAnalyzer.loadVibeKeywords()
-        self.embedding = NLEmbedding.sentenceEmbedding(for: .english)
+        self.embedding = useDeviceModels ? NLEmbedding.sentenceEmbedding(for: .english) : nil
         
-        if self.embedding == nil {
-            AppLogger.shared.warning("NLEmbedding is NIL. Semantic analysis will be disabled.", category: .vibe)
-        } else {
-            AppLogger.shared.info("NLEmbedding loaded successfully.", category: .vibe)
+        if useDeviceModels {
+            if self.embedding == nil {
+                AppLogger.shared.warning("NLEmbedding is NIL. Semantic analysis will be disabled.", category: .vibe)
+            } else {
+                AppLogger.shared.info("NLEmbedding loaded successfully.", category: .vibe)
+            }
         }
         
         // Pre-compute vibe vectors
@@ -42,7 +44,7 @@ actor VibeAnalyzer: VibeAnalyzerProtocol {
 
         
         // Initialize AI analyzer if available
-        if #available(iOS 26, *) {
+        if useDeviceModels, #available(iOS 26, *) {
             self.aiAnalyzer = AIVibeAnalyzer()
         }
     }
