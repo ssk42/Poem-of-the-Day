@@ -31,6 +31,7 @@ actor PoemRepository: PoemRepositoryProtocol {
     
     private var cachedFavorites: [Poem] = []
     private var favoritesLoaded = false
+    private var dailyPoemFetch: Task<Poem, Error>?
     
     init(networkService: NetworkServiceProtocol = NetworkService(),
          newsService: NewsServiceProtocol = NewsService(),
@@ -68,21 +69,40 @@ actor PoemRepository: PoemRepositoryProtocol {
     }
     
     func getDailyPoem() async throws -> Poem {
-        if shouldFetchNewPoem() {
-            return try await fetchAndCacheDailyPoem()
-        } else if let cachedPoem = loadCachedPoem() {
-            return cachedPoem
-        } else {
-            return try await fetchAndCacheDailyPoem()
-        }
+        try await loadDailyPoem(forceRefresh: false)
     }
-    
 
-    
     func refreshDailyPoem() async throws -> Poem {
-        return try await fetchAndCacheDailyPoem()
+        try await loadDailyPoem(forceRefresh: true)
     }
-    
+
+    /// Actors can re-enter while awaiting the network. Share one in-flight
+    /// daily fetch so overlapping view loads or refresh gestures do not save
+    /// different poems, add two history entries, or reload the widget twice.
+    private func loadDailyPoem(forceRefresh: Bool) async throws -> Poem {
+        try Task.checkCancellation()
+        if let pending = dailyPoemFetch {
+            let result = await pending.result
+            // A view that disappears should not cancel work another view needs.
+            try Task.checkCancellation()
+            return try result.get()
+        }
+        if !forceRefresh, !shouldFetchNewPoem(), let cached = loadCachedPoem() {
+            return cached
+        }
+
+        // Clear the slot in the shared task itself, before any waiter receives
+        // its result. A later explicit refresh from any waiter starts a new fetch.
+        let pending = Task {
+            defer { self.dailyPoemFetch = nil }
+            return try await self.fetchAndCacheDailyPoem()
+        }
+        dailyPoemFetch = pending
+        let result = await pending.result
+        try Task.checkCancellation()
+        return try result.get()
+    }
+
     func generateVibeBasedPoem() async throws -> Poem {
         let startTime = Date()
         var success = false
