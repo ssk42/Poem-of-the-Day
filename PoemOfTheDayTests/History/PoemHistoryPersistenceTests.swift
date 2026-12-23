@@ -93,6 +93,41 @@ final class PoemHistoryPersistenceTests: XCTestCase {
         XCTAssertEqual(f.defaults.data(forKey: StorageKeys.poemHistory), Data("malformed".utf8))
     }
 
+    func testStreakRemainsActiveWhenMostRecentReadWasYesterday() async throws {
+        let f = Fixture()
+        defer { f.cleanup() }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let days = [1, 1, 2, 3, 7, 8]
+        let entries = days.enumerated().map { index, daysAgo in
+            PoemHistoryEntry(poem: poem("Day fixture \(index)"),
+                             viewedDate: calendar.date(byAdding: .day, value: -daysAgo, to: today)!,
+                             source: .api)
+        }
+        f.defaults.set(try JSONEncoder().encode(entries), forKey: StorageKeys.poemHistory)
+        let streak = await f.writer.getStreakInfo()
+        XCTAssertEqual(streak.currentStreak, 3)
+        XCTAssertEqual(streak.longestStreak, 3)
+        XCTAssertEqual(streak.totalDaysWithPoems, 5)
+    }
+
+    func testStreakEndsAfterMissingTwoCalendarDays() async throws {
+        let f = Fixture()
+        defer { f.cleanup() }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let entries = [2, 3, 4].map { daysAgo in
+            PoemHistoryEntry(poem: poem("Day fixture \(daysAgo)"),
+                             viewedDate: calendar.date(byAdding: .day, value: -daysAgo, to: today)!,
+                             source: .api)
+        }
+        f.defaults.set(try JSONEncoder().encode(entries), forKey: StorageKeys.poemHistory)
+        let streak = await f.writer.getStreakInfo()
+        XCTAssertEqual(streak.currentStreak, 0)
+        XCTAssertEqual(streak.longestStreak, 3)
+        XCTAssertEqual(streak.totalDaysWithPoems, 3)
+    }
+
     func testOneServiceSerializesConcurrentHistoryMutations() async {
         let f = Fixture()
         defer { f.cleanup() }

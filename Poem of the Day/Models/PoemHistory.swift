@@ -233,6 +233,11 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
         if daysSinceLast > 1 {
             currentStreak = 0
         } else {
+            // Yesterday is still an active streak until today is missed.
+            // Start counting from that day rather than stopping at today.
+            if daysSinceLast == 1 {
+                checkDate = mostRecentDate
+            }
             // Count consecutive days
             for date in datesWithPoems {
                 if calendar.isDate(date, inSameDayAs: checkDate) {
