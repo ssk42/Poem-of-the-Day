@@ -40,7 +40,7 @@ The project uses Bazel for builds in CI via GitHub Actions.
 5. Build main app
 6. Build widget extension
 7. Run unit tests
-8. Upload artifacts (UI tests are not enabled in the current hosted workflow)
+8. Upload the staged simulator IPA and test logs (UI tests are not enabled in the hosted workflow)
 
 **Caching:**
 - Caches `~/.cache/bazel` and `~/Library/Caches/bazel`
@@ -96,11 +96,28 @@ The app's Bazel-generated Info.plist, the widget Info.plist and the Xcode projec
 must stay in agreement. Check App Store Connect before selecting a build number.
 A successful local, unsigned or simulator build is not a distributable release.
 
+Ordinary pushes, PRs and manual checks build/test only. To intentionally upload,
+choose **Actions → Bazel CI → Run workflow** on `main`, enable
+`upload_release`, and supply the expected marketing version and build. The
+release job runs only after the normal build/test job succeeds and validates
+the actual device IPA before using the existing App Store Connect uploader.
+If intent is absent, the job is skipped; if intent is invalid or metadata
+does not match, it stops before upload. There is no automatic upload on merge.
+
+Equivalent explicit command (example values only):
+
+```bash
+gh workflow run bazel-ci.yml --ref main -f upload_release=true -f expected_version=2.0 -f expected_build=500
+```
+
 On an Apple silicon developer Mac, use native arm64 Bazelisk/Bazel. With a
 nonstandard Xcode installation, set `DEVELOPER_DIR` and the supported
 `BAZEL_ALLOW_NON_APPLICATIONS_XCODE=1` repository environment variable. For
 example (replace the path with your installed Xcode):
 
 ```bash
-DEVELOPER_DIR="/path/to/Xcode.app/Contents/Developer" BAZEL_ALLOW_NON_APPLICATIONS_XCODE=1 bazelisk build --repo_env=BAZEL_ALLOW_NON_APPLICATIONS_XCODE=1   --ios_multi_cpus=sim_arm64 //:PoemOfTheDay
+DEVELOPER_DIR="/path/to/Xcode.app/Contents/Developer" \
+BAZEL_ALLOW_NON_APPLICATIONS_XCODE=1 \
+bazelisk build --repo_env=BAZEL_ALLOW_NON_APPLICATIONS_XCODE=1 \
+  --ios_multi_cpus=sim_arm64 //:PoemOfTheDay
 ```

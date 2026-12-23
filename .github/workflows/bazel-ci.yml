@@ -6,6 +6,19 @@ on:
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
+    inputs:
+      upload_release:
+        description: Upload a signed device build to App Store Connect
+        type: boolean
+        default: false
+      expected_version:
+        description: Intended App Store marketing version (required for upload)
+        type: string
+        default: ''
+      expected_build:
+        description: Intended App Store build number (required for upload)
+        type: string
+        default: ''
 
 jobs:
   build-and-test:
@@ -33,24 +46,27 @@ jobs:
         restore-keys: |
           bazel-${{ runner.os }}-
     
+    - name: Test release preflight
+      run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p test_check_release_ipa.py
+
     - name: Build main app
+      id: build_app
       run: |
-        cd "Poem of the Day"
-        bazelisk build //:PoemOfTheDay
+        bazelisk build --ios_multi_cpus=sim_arm64 //:PoemOfTheDay
+        mkdir -p "$RUNNER_TEMP/poetry-ci-artifacts"
+        cp bazel-bin/PoemOfTheDay.ipa "$RUNNER_TEMP/poetry-ci-artifacts/PoemOfTheDay.ipa"
     
     - name: Build widget extension
       run: |
-        cd "Poem of the Day"
-        bazelisk build //Poem\ of\ the\ Day\ Widget:PoemOfTheDayWidget
+        bazelisk build --ios_multi_cpus=sim_arm64 '//Poem of the Day Widget:PoemOfTheDayWidget'
     
     - name: Run unit tests
+      id: unit_tests
       run: |
-        cd "Poem of the Day"
         bazelisk test --config=ci //PoemOfTheDayTests:PoemOfTheDayTests
     
     # - name: Run UI tests
     #   run: |
-    #     cd "Poem of the Day"
     #     bazelisk test --config=ci //PoemOfTheDayUITests:PoemOfTheDayUITests
     
     - name: Upload test results
@@ -59,25 +75,38 @@ jobs:
       with:
         name: test-results
         path: |
-          Poem of the Day/bazel-testlogs/
+          bazel-testlogs/
+        if-no-files-found: ${{ steps.unit_tests.outcome == 'success' && 'error' || 'warn' }}
     
     - name: Upload build artifacts
+      if: always() && steps.build_app.outcome == 'success'
       uses: actions/upload-artifact@v4
       with:
         name: app-bundle
         path: |
-          Poem of the Day/bazel-bin/PoemOfTheDay.ipa
+          ${{ runner.temp }}/poetry-ci-artifacts/PoemOfTheDay.ipa
+        if-no-files-found: error
 
   release:
     name: Build and Upload Release
     needs: build-and-test
     runs-on: macos-26  # macOS 26 with Xcode 26 for FoundationModels support
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.upload_release == true
+    concurrency:
+      group: poetry-app-store-release
+      cancel-in-progress: false
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
       
+    - name: Validate explicit release intent
+      env:
+        EXPECTED_VERSION: ${{ inputs.expected_version }}
+        EXPECTED_BUILD: ${{ inputs.expected_build }}
+      run: |
+        python3 scripts/check_release_ipa.py inputs --version "$EXPECTED_VERSION" --build "$EXPECTED_BUILD"
+
     - name: Install Bazelisk
       run: |
         brew install bazelisk
@@ -131,8 +160,15 @@ jobs:
     - name: Build Release IPA
       run: |
         # Build with the 'release' config defined in .bazelrc
-        cd "Poem of the Day"
         bazelisk build --config=release //:PoemOfTheDay
+
+    - name: Verify the device IPA matches release intent
+      env:
+        EXPECTED_VERSION: ${{ inputs.expected_version }}
+        EXPECTED_BUILD: ${{ inputs.expected_build }}
+      run: |
+        python3 scripts/check_release_ipa.py ipa bazel-bin/PoemOfTheDay.ipa \
+          --version "$EXPECTED_VERSION" --build "$EXPECTED_BUILD"
 
     - name: Upload to App Store Connect
       env:
@@ -142,7 +178,7 @@ jobs:
       run: |
         # Setup API Key
         mkdir -p ~/.appstoreconnect/private_keys
-        echo -n "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode -o ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
+        echo -n "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode -o ~/.appstoreconnect/private_keys/AuthKey_"${APP_STORE_CONNECT_KEY_ID}".p8
 
         # Find the IPA
         IPA_PATH="bazel-bin/PoemOfTheDay.ipa"
@@ -159,10 +195,12 @@ jobs:
         xcrun altool --upload-app \
           --type ios \
           --file "$IPA_PATH" \
-          --apiKey "${{ secrets.APP_STORE_CONNECT_KEY_ID }}" \
-          --apiIssuer "${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}"
+          --apiKey "$APP_STORE_CONNECT_KEY_ID" \
+          --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
           
     - name: Clean up keychain
       if: always()
       run: |
-        security delete-keychain $RUNNER_TEMP/app-signing.keychain-db
+        if [ -f "$RUNNER_TEMP/app-signing.keychain-db" ]; then
+          security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db"
+        fi
