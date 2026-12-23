@@ -6,6 +6,7 @@ swift_library(
     name = "WidgetLib",
     srcs = glob(["**/*.swift"]) + [
         "//:Poem of the Day/Core/AppConfiguration.swift",
+        "//:Poem of the Day/Core/PoetryDBResponse.swift",
     ],
     module_name = "PoemOfTheDayWidget",
 )

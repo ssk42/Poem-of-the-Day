@@ -5,15 +5,18 @@ final class PoemHistoryServiceTests: XCTestCase {
     
     var historyService: PoemHistoryService!
     var testUserDefaults: UserDefaults!
+    private var testSuiteName: String!
     
     override func setUp() {
         super.setUp()
-        testUserDefaults = UserDefaults(suiteName: "test.history.\(UUID().uuidString)")!
+        testSuiteName = "test.history.\(UUID().uuidString)"
+        testUserDefaults = UserDefaults(suiteName: testSuiteName)!
         historyService = PoemHistoryService(userDefaults: testUserDefaults)
     }
     
     override func tearDown() {
-        testUserDefaults.removePersistentDomain(forName: testUserDefaults.description)
+        testUserDefaults.removePersistentDomain(forName: testSuiteName)
+        testSuiteName = nil
         testUserDefaults = nil
         historyService = nil
         super.tearDown()

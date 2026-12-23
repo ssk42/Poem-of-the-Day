@@ -193,6 +193,23 @@ xcodebuild test -scheme "Poem of the Day" -destination "platform=iOS Simulator,n
 
 For detailed Bazel build and test instructions, see [BAZEL_BUILD.md](BAZEL_BUILD.md).
 
+**Portable core checks (macOS, no iOS simulator runtime)**
+
+With Xcode and a macOS 26 or newer SDK installed, the following command builds
+the selected production Swift sources and runs the actual model, repository,
+network-mock and history XCTest files in a throwaway package:
+
+```bash
+./scripts/check_core_tests.sh
+./scripts/check_core_tests.sh PoemRepositoryConcurrencyTests
+```
+
+The script isolates its preferences and creates no release artifact. It is a
+fast local regression check when CoreSimulator is unavailable, not a
+substitute for the iOS app, widget, UI and hosted release checks. If the shell
+selects an older SDK, set `DEVELOPER_DIR` to your installed Xcode's
+`Contents/Developer` directory.
+
 ### Test Coverage
 
 - **Core Logic**: 95%+ coverage of business logic and data models

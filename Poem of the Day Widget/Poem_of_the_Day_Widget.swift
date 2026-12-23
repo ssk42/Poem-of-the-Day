@@ -91,12 +91,8 @@ struct Provider: TimelineProvider {
         }
 
         URLSession.shared.dataTask(with: url) { data, response, error in
-            if let data = data, let poems = try? JSONDecoder().decode([WidgetPoemResponse].self, from: data), let firstPoem = poems.first {
-                let fetchedPoem = firstPoem.toPoem()
-                completion(fetchedPoem)
-            } else {
-                completion(nil)
-            }
+            let poemResponse = PoetryDBResponse.successfulHTTPResponse(data: data, response: response, error: error)
+            completion(poemResponse?.toPoem())
         }.resume()
     }
 
@@ -282,11 +278,9 @@ struct WidgetPoem: Identifiable, Codable {
     }
 }
 
-struct WidgetPoemResponse: Codable {
-    let title: String
-    let lines: [String]
-    let author: String
-    
+typealias WidgetPoemResponse = PoetryDBResponse
+
+extension PoetryDBResponse {
     func toPoem() -> WidgetPoem {
         // Random poems from PoetryDB don't have vibes
         return WidgetPoem(id: UUID(), title: title, lines: lines, author: author)
