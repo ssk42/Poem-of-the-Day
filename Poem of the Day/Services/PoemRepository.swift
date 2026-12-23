@@ -352,10 +352,9 @@ actor PoemRepository: PoemRepositoryProtocol {
         
         if useAI {
             do {
-                let vibePoem = try await generateVibeBasedPoem()
-                await cachePoemWithVibe(vibePoem)
-                widgetReloader.reloadAllTimelines()
-                return vibePoem
+                // Generation already saves the daily poem, records history,
+                // and reloads the widget. Do not publish the same result twice.
+                return try await generateVibeBasedPoem()
             } catch {
                 // Fall back to API poem if AI generation fails
                 logWarning("AI poem generation failed, falling back to API: \(error)", category: .ai)
