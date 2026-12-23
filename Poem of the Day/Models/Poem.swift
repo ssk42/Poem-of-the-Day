@@ -8,11 +8,9 @@
 
 import Foundation
 
-struct PoemResponse: Codable {
-    let title: String
-    let lines: [String]
-    let author: String
+typealias PoemResponse = PoetryDBResponse
 
+extension PoetryDBResponse {
     func toPoem() -> Poem {
         return Poem(title: title, lines: lines, author: author)
     }

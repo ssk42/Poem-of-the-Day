@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E23100000000000000000001 /* PoetryDBResponse.swift in Widget Sources */ = {isa = PBXBuildFile; fileRef = E23100000000000000000002 /* PoetryDBResponse.swift */; };
 		9109EB192CE70172005F1C09 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9109EB182CE70172005F1C09 /* WidgetKit.framework */; };
 		9109EB1B2CE70172005F1C09 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9109EB1A2CE70172005F1C09 /* SwiftUI.framework */; };
 		9109EB2C2CE70174005F1C09 /* Poem of the Day WidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9109EB162CE70172005F1C09 /* Poem of the Day WidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -61,6 +62,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		E23100000000000000000002 /* PoetryDBResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PoetryDBResponse.swift; path = "Poem of the Day/Core/PoetryDBResponse.swift"; sourceTree = SOURCE_ROOT; };
 		9109EAE52CE6F481005F1C09 /* Poem of the Day.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Poem of the Day.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9109EAF52CE6F483005F1C09 /* Poem of the DayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Poem of the DayTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9109EAFF2CE6F483005F1C09 /* Poem of the DayUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Poem of the DayUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -405,6 +407,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E23100000000000000000001 /* PoetryDBResponse.swift in Widget Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

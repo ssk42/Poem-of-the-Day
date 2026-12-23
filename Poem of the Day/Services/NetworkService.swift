@@ -49,9 +49,7 @@ actor NetworkService: NetworkServiceProtocol {
                 throw PoemError.unknownError
             }
             
-            let poemResponses = try decoder.decode([PoemResponse].self, from: data)
-            
-            guard let firstResponse = poemResponses.first else {
+            guard let firstResponse = try PoetryDBResponse.firstUsable(in: data, decoder: decoder) else {
                 throw PoemError.noPoems
             }
             

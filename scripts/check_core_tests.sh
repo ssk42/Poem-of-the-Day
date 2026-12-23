@@ -44,7 +44,7 @@ SWIFT
 # default clients, UI tests and device-dependent tests. The files below are
 # copied verbatim, and repository tests inject synthetic dependencies/storage.
 sources=(
-    Core/AppConfiguration.swift Core/Protocols.swift Core/SharedModels.swift Core/StorageKeys.swift
+    Core/AppConfiguration.swift Core/Protocols.swift Core/SharedModels.swift Core/StorageKeys.swift Core/PoetryDBResponse.swift
     Models/Poem.swift Models/PoemError.swift Models/PoemHistory.swift Models/VibeModels.swift
     Utilities/Logger.swift
     Services/PoemRepository.swift Services/NetworkService.swift Services/NewsService.swift
@@ -55,7 +55,7 @@ tests=(
     Repositories/PoemRepositoryConcurrencyTests.swift Repositories/PoemRepositoryTests.swift
     Mocks/MockServices.swift TestData/TestData.swift
     Models/PoemTests.swift Models/PoemErrorTests.swift Models/PoemHistoryEntryTests.swift
-    Services/NetworkServiceTests.swift Services/NewsServiceTests.swift
+    Services/NetworkServiceTests.swift Services/NewsServiceTests.swift Services/PoetryDBNetworkTests.swift
     History/PoemHistoryServiceTests.swift
 )
 for f in "${sources[@]}"; do
