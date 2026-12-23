@@ -14,6 +14,7 @@ swift_library(
 ios_extension(
     name = "PoemOfTheDayWidget",
     bundle_id = "Stevereitz.Poem-of-the-Day.Poem-of-the-Day-Widget",
+    entitlements = "//:Poem of the Day WidgetExtension.entitlements",
     families = [
         "iphone",
         "ipad",
