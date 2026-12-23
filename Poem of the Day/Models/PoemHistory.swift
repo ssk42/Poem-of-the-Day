@@ -113,7 +113,7 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
     
     private let userDefaults: UserDefaults
     private let maxHistoryEntries = 365 // Keep one year of history
-    private var cache: [PoemHistoryEntry]?
+    private var cache: (data: Data, entries: [PoemHistoryEntry])?
     
     // MARK: - Initialization
     
@@ -124,7 +124,7 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
     // MARK: - Public Methods
     
     func addEntry(_ poem: Poem, source: PoemSource, vibe: DailyVibe?) async {
-        var history = await loadHistory()
+        var history = loadHistory()
         
         // Check if we already have an entry for this poem today
         let today = Calendar.current.startOfDay(for: Date())
@@ -153,24 +153,17 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
             history = Array(history.prefix(maxHistoryEntries))
         }
         
-        await saveHistory(history)
-        cache = history
+        saveHistory(history)
         
         logInfo("Added poem to history: \(poem.title)", category: .repository)
     }
     
     func getHistory() async -> [PoemHistoryEntry] {
-        if let cache = cache {
-            return cache
-        }
-        
-        let history = await loadHistory()
-        cache = history
-        return history
+        loadHistory()
     }
     
     func getHistory(for date: Date) async -> [PoemHistoryEntry] {
-        let history = await getHistory()
+        let history = loadHistory()
         let targetDay = Calendar.current.startOfDay(for: date)
         
         return history.filter { entry in
@@ -179,7 +172,7 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
     }
     
     func getHistoryGroupedByDate() async -> [(date: Date, entries: [PoemHistoryEntry])] {
-        let history = await getHistory()
+        let history = loadHistory()
         let calendar = Calendar.current
         
         var grouped: [Date: [PoemHistoryEntry]] = [:]
@@ -201,24 +194,26 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
     }
     
     func deleteEntry(_ entry: PoemHistoryEntry) async {
-        var history = await getHistory()
+        // Always use the latest persisted snapshot; a stale history screen
+        // must not recover cleared entries or overwrite newer entries.
+        var history = loadHistory()
+        guard history.contains(where: { $0.id == entry.id }) else { return }
         history.removeAll { $0.id == entry.id }
-        await saveHistory(history)
-        cache = history
+        saveHistory(history)
     }
     
     func getEntryCount() async -> Int {
-        return await getHistory().count
+        return loadHistory().count
     }
     
     func getUniquePoems() async -> Int {
-        let history = await getHistory()
+        let history = loadHistory()
         let uniquePoemIds = Set(history.map { $0.poem.id })
         return uniquePoemIds.count
     }
     
     func getStreakInfo() async -> StreakInfo {
-        let history = await getHistory()
+        let history = loadHistory()
         guard !history.isEmpty else { return .empty }
         
         let calendar = Calendar.current
@@ -280,20 +275,31 @@ actor PoemHistoryService: PoemHistoryServiceProtocol {
     
     // MARK: - Private Methods
     
-    private func loadHistory() async -> [PoemHistoryEntry] {
-        guard let data = userDefaults.data(forKey: StorageKeys.poemHistory),
-              let history = try? JSONDecoder().decode([PoemHistoryEntry].self, from: data) else {
+    private func loadHistory() -> [PoemHistoryEntry] {
+        // The preference is the source of truth. Reuse a decoded collection
+        // only while its persisted bytes still match, even across instances.
+        guard let data = userDefaults.data(forKey: StorageKeys.poemHistory) else {
+            cache = nil
             return []
         }
+        if let cache, cache.data == data {
+            return cache.entries
+        }
+        guard let history = try? JSONDecoder().decode([PoemHistoryEntry].self, from: data) else {
+            cache = nil
+            return []
+        }
+        cache = (data, history)
         return history
     }
-    
-    private func saveHistory(_ history: [PoemHistoryEntry]) async {
+
+    private func saveHistory(_ history: [PoemHistoryEntry]) {
         guard let data = try? JSONEncoder().encode(history) else {
             logError("Failed to encode poem history", category: .error)
             return
         }
         userDefaults.set(data, forKey: StorageKeys.poemHistory)
+        cache = (data, history)
     }
 }
 

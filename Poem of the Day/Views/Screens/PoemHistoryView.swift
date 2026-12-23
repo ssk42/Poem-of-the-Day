@@ -8,9 +8,19 @@
 import SwiftUI
 
 struct PoemHistoryView: View {
-    @StateObject private var viewModel = PoemHistoryViewModel()
+    @StateObject private var viewModel: PoemHistoryViewModel
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+
+    init() {
+        // Use the same history actor as the daily poem repository so storage
+        // mutations from the app's screens are serialized together.
+        let container = DependencyContainer.shared
+        self._viewModel = StateObject(wrappedValue: PoemHistoryViewModel(
+            repository: container.makeRepository(),
+            historyService: container.makeHistoryService()
+        ))
+    }
     
     var body: some View {
         NavigationStack {
