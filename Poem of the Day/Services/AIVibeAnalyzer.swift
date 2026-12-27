@@ -64,7 +64,7 @@ actor AIVibeAnalyzer {
     // MARK: - Analysis
     
     /// Analyzes the provided news articles to determine the daily vibe
-    func analyzeVibe(from articles: [NewsArticle]) async throws -> VibeAnalysis? {
+    func analyzeVibe(from articles: [NewsArticle], textAnalyzer: VibeTextAnalyzer) async throws -> VibeAnalysis? {
         #if canImport(FoundationModels)
         guard !articles.isEmpty else { return nil }
         guard let session = modelSession else {
@@ -73,7 +73,7 @@ actor AIVibeAnalyzer {
         }
         
         // Prepare the prompt with news headlines
-        let headlines = articles.prefix(10).map { "- \($0.title)" }.joined(separator: "\n")
+        let headlines = articles.prefix(10).map { "- \(VibeTextAnalyzer.plainText($0.title))" }.joined(separator: "\n")
         let prompt = """
         Analyze these news headlines and determine the overall mood or "vibe":
         
@@ -97,27 +97,20 @@ actor AIVibeAnalyzer {
             
             // Map string vibe to DailyVibe enum
             guard let dailyVibe = DailyVibe(rawValue: result.vibe.lowercased()) ?? 
-                                  DailyVibe(rawValue: result.vibe.lowercased().trimmingCharacters(in: .whitespaces)) else {
+                                  DailyVibe(rawValue: result.vibe.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)) else {
                 AppLogger.shared.warning("Could not map '\(result.vibe)' to DailyVibe enum", category: .ai)
                 return nil
             }
             
-            // Convert confidence to sentiment score (rough approximation)
-            // In a real app, we might ask the AI for specific sentiment values too
-            let sentiment = SentimentScore(
-                positivity: result.confidence, // Using confidence as a proxy for intensity/positivity alignment for now
-                energy: 0.5, // Neutral energy default
-                complexity: 0.5 // Moderate complexity default
-            )
-            
-            return VibeAnalysis(
+            // Model confidence is not positivity; derive sentiment and color intensity from the
+            // same deterministic news-text path used when device models are unavailable.
+            return textAnalyzer.analysisForModel(
                 vibe: dailyVibe,
                 confidence: result.confidence,
                 reasoning: result.reasoning,
                 keywords: result.themes,
-                sentiment: sentiment
+                articles: articles
             )
-            
         } catch {
             AppLogger.shared.error("Analysis failed: \(error)", category: .ai)
             return nil

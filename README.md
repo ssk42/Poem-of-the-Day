@@ -304,14 +304,18 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 *Made with ❤️ and Swift*
 
-### Offline news ingestion tests
+### Offline news and mood analysis tests
 
 The news service accepts RSS 1.0/2.0 and Atom feeds. It preserves CDATA and direct
 article fields, tolerates individual failed sources, puts unknown publication dates
 after dated articles, and selects up to five unique recent articles per configured
 source (20 overall). RSS configuration errors are recoverable rather than fatal.
 
-Run the real Foundation-only ingestion tests with a Swift 6 toolchain, including on
+The deterministic mood scorer retains all twenty mood categories when keyword
+configuration is partial, preserves negation in sentiment scoring, and selects
+stable keywords and themes. Model confidence is kept separate from sentiment.
+
+Run the real Foundation-only ingestion and mood tests with a Swift 6 toolchain, including on
 Linux without Xcode:
 
 ```sh
@@ -320,6 +324,7 @@ scripts/check_news_ingestion.sh
 
 The script copies the same app sources and XCTest fixtures into a temporary Swift
 package. Its HTTP responses are synthetic and never contact live news services.
-The new tests are also in the native Xcode/Bazel test targets. Passing the portable
-suite is not a substitute for an iOS app/widget build or simulator validation, and
-does not verify the availability of individual live feeds.
+The fixtures also run in the native Xcode/Bazel test targets (the actual JSON
+resource check is portable-only). Passing this suite does not replace an iOS
+app/widget build, simulator validation, or testing the Apple device-model adapter.
+It does not verify the availability of individual live feeds.

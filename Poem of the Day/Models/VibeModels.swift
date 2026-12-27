@@ -6,7 +6,9 @@
 //
 
 import Foundation
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 
 // MARK: - Daily Vibe System
 
@@ -221,6 +223,7 @@ enum DailyVibe: String, Codable, CaseIterable {
         return title
     }
     
+    #if canImport(SwiftUI)
     /// Returns the background color gradient for this vibe in light mode
     var lightModeBackgroundColors: [Color] {
         switch self {
@@ -328,6 +331,7 @@ enum DailyVibe: String, Codable, CaseIterable {
         let colors = colorScheme == .dark ? darkModeBackgroundColors : lightModeBackgroundColors
         return colors.first ?? (colorScheme == .dark ? Color(red: 0.1, green: 0.1, blue: 0.2) : Color(red: 0.9, green: 0.95, blue: 1.0))
     }
+    #endif
 }
 
 // MARK: - Vibe Analysis Result
