@@ -270,7 +270,7 @@ final class NewsSourceConfigurationTests: XCTestCase {
 /// All HTTP responses are supplied by a URLProtocol fixture. These tests exercise the real
 /// NewsService, not the mock news service used by the view-model tests.
 final class NewsIngestionTests: XCTestCase, @unchecked Sendable {
-    private func source(_ name: String, body: String, status: Int = 200, delay: Int = 0, failure: URLError.Code? = nil) -> RSSSource {
+    private func source(_ name: String, body: String, status: Int = 200, delay: Int = 0, failure: URLError.Code? = nil, held: Bool = false) -> RSSSource {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "poetry-news-fixture.invalid"
@@ -280,7 +280,8 @@ final class NewsIngestionTests: XCTestCase, @unchecked Sendable {
             URLQueryItem(name: "body", value: Data(body.utf8).base64EncodedString()),
             URLQueryItem(name: "status", value: String(status)),
             URLQueryItem(name: "delay", value: String(delay)),
-            URLQueryItem(name: "failure", value: failure.map { String($0.rawValue) })
+            URLQueryItem(name: "failure", value: failure.map { String($0.rawValue) }),
+            URLQueryItem(name: "held", value: held ? "1" : "0")
         ]
         return RSSSource(name: name, url: components.url!, category: "fixture")
     }
@@ -387,7 +388,7 @@ final class NewsIngestionTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(result.map(\.title), ["Invalid published", "Updated only", "Old but edited"])
     }
 
-    func testTieOrderDoesNotDependOnNetworkCompletionOrder() async throws {
+    func testTieOrderWithVaryingResponseDelays() async throws {
         let a = source("First", body: rss(item("A", date: "2026-12-25"), item("B", date: "2026-12-25")), delay: 60)
         let b = source("Second", body: rss(item("C", date: "2026-12-25")), delay: 0)
         for _ in 0..<3 {
@@ -539,10 +540,14 @@ final class NewsIngestionTests: XCTestCase, @unchecked Sendable {
     func testCancellationIsNotConvertedToNoArticles() async throws {
         let session = makeSession()
         defer { session.invalidateAndCancel() }
-        let slow = source("Slow", body: rss(item("Too late")), delay: 750)
+        let slow = source("Slow", body: rss(item("Too late")), held: true)
+        let started = expectation(description: "held news request started")
+        let stopped = expectation(description: "held news request stopped")
+        NewsFixtureURLProtocol.registerHold(url: slow.url, started: started, stopped: stopped)
+        defer { NewsFixtureURLProtocol.removeHold(url: slow.url) }
         let service = NewsService(session: session, sources: [slow])
         let task = Task { try await service.fetchDailyNews() }
-        try await Task.sleep(for: .milliseconds(30))
+        await fulfillment(of: [started], timeout: 2)
         task.cancel()
         do {
             _ = try await task.value
@@ -550,21 +555,43 @@ final class NewsIngestionTests: XCTestCase, @unchecked Sendable {
         } catch {
             XCTAssertTrue(error is CancellationError, "Unexpected error: \(error)")
         }
+        await fulfillment(of: [stopped], timeout: 2)
     }
 }
 
 private final class NewsFixtureURLProtocol: URLProtocol {
-    private let lock = NSLock()
-    private var work: DispatchWorkItem?
+    private final class HoldRegistry: @unchecked Sendable {
+        private let lock = NSLock()
+        private var signals: [URL: (XCTestExpectation, XCTestExpectation)] = [:]
 
-    override class func canInit(with request: URLRequest) -> Bool {
-        request.url?.host == "poetry-news-fixture.invalid"
+        func register(url: URL, started: XCTestExpectation, stopped: XCTestExpectation) {
+            lock.withLock { signals[url] = (started, stopped) }
+        }
+        func remove(url: URL) {
+            _ = lock.withLock { signals.removeValue(forKey: url) }
+        }
+        func lookup(url: URL) -> (XCTestExpectation, XCTestExpectation)? {
+            lock.withLock { signals[url] }
+        }
     }
+
+    private static let holds = HoldRegistry()
+    private let lifecycleLock = NSLock()
+    private var stopped: XCTestExpectation?
+
+    static func registerHold(url: URL, started: XCTestExpectation, stopped: XCTestExpectation) {
+        holds.register(url: url, started: started, stopped: stopped)
+    }
+
+    static func removeHold(url: URL) { holds.remove(url: url) }
+
+    // Intercept every request in these ephemeral sessions, including unexpected URLs.
+    override class func canInit(with request: URLRequest) -> Bool { true }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        guard let url = request.url,
+        guard let url = request.url, url.host == "poetry-news-fixture.invalid",
               let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
               let text = query.first(where: { $0.name == "body" })?.value,
               let data = Data(base64Encoded: text),
@@ -579,21 +606,33 @@ private final class NewsFixtureURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(code))
             return
         }
-        let delay = Int(query.first(where: { $0.name == "delay" })?.value ?? "") ?? 0
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
+        if query.first(where: { $0.name == "held" })?.value == "1" {
+            guard let (started, finished) = Self.holds.lookup(url: url) else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            lifecycleLock.withLock { stopped = finished }
+            started.fulfill()
+            // Leave the request suspended until URLSession cancels it. No delayed
+            // callback may outlive the task and touch its protocol client.
+            return
         }
-        lock.withLock { self.work = work }
-        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(delay), execute: work)
+        let delay = Int(query.first(where: { $0.name == "delay" })?.value ?? "") ?? 0
+        // Deliver the fixture callbacks from startLoading itself. Dispatching them
+        // asynchronously on a global queue can race FoundationNetworking's task
+        // registry during parallel Linux tests.
+        if delay > 0 { Thread.sleep(forTimeInterval: Double(delay) / 1000.0) }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {
-        lock.withLock {
-            work?.cancel()
-            work = nil
+        let expectation = lifecycleLock.withLock {
+            let result = stopped
+            stopped = nil
+            return result
         }
+        expectation?.fulfill()
     }
 }
