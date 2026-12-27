@@ -15,11 +15,6 @@ protocol NetworkServiceProtocol: Sendable {
     func fetchRandomPoem() async throws -> Poem
 }
 
-/// Protocol for news services
-protocol NewsServiceProtocol: Sendable {
-    func fetchDailyNews() async throws -> [NewsArticle]
-}
-
 /// Protocol for vibe analysis services
 protocol VibeAnalyzerProtocol: Sendable {
     func analyzeVibe(from articles: [NewsArticle]) async -> VibeAnalysis

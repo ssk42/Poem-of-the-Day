@@ -303,3 +303,23 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ---
 
 *Made with ❤️ and Swift*
+
+### Offline news ingestion tests
+
+The news service accepts RSS 1.0/2.0 and Atom feeds. It preserves CDATA and direct
+article fields, tolerates individual failed sources, puts unknown publication dates
+after dated articles, and selects up to five unique recent articles per configured
+source (20 overall). RSS configuration errors are recoverable rather than fatal.
+
+Run the real Foundation-only ingestion tests with a Swift 6 toolchain, including on
+Linux without Xcode:
+
+```sh
+scripts/check_news_ingestion.sh
+```
+
+The script copies the same app sources and XCTest fixtures into a temporary Swift
+package. Its HTTP responses are synthetic and never contact live news services.
+The new tests are also in the native Xcode/Bazel test targets. Passing the portable
+suite is not a substitute for an iOS app/widget build or simulator validation, and
+does not verify the availability of individual live feeds.
